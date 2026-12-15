@@ -1,10 +1,13 @@
 package com.mergeconflictlab.controller;
 
 import com.mergeconflictlab.dto.ApiMessageResponse;
+import com.mergeconflictlab.dto.ConflictContentResponse;
 import com.mergeconflictlab.dto.ConflictFileResponse;
 import com.mergeconflictlab.dto.ConflictSessionResponse;
 import com.mergeconflictlab.dto.DetectConflictRequest;
+import com.mergeconflictlab.service.ConflictContentService;
 import com.mergeconflictlab.service.ConflictDetectionService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,53 +22,81 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * REST endpoints for running isolated merge conflict detection and viewing detection sessions.
+ * REST endpoints for merge conflict detection and resolution.
  */
 @RestController
 @RequestMapping("/api/conflicts")
 public class ConflictController {
 
     private final ConflictDetectionService conflictDetectionService;
+    private final ConflictContentService conflictContentService;
 
-    public ConflictController(ConflictDetectionService conflictDetectionService) {
+    public ConflictController(
+            ConflictDetectionService conflictDetectionService,
+            ConflictContentService conflictContentService) {
+
         this.conflictDetectionService = conflictDetectionService;
+        this.conflictContentService = conflictContentService;
     }
 
     @PostMapping("/detect")
     public ResponseEntity<ConflictSessionResponse> detectConflicts(
-            @RequestBody DetectConflictRequest request
-    ) {
-        ConflictSessionResponse created = conflictDetectionService.detectConflicts(request);
+            @RequestBody DetectConflictRequest request) {
+
+        ConflictSessionResponse created =
+                conflictDetectionService.detectConflicts(request);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping
     public ResponseEntity<List<ConflictSessionResponse>> listSessions(
-            @RequestParam(required = false) Long repositoryId
-    ) {
-        return ResponseEntity.ok(conflictDetectionService.listSessions(repositoryId));
+            @RequestParam(required = false) Long repositoryId) {
+
+        return ResponseEntity.ok(
+                conflictDetectionService.listSessions(repositoryId));
     }
 
     @GetMapping("/{sessionId}")
-    public ResponseEntity<ConflictSessionResponse> getSession(@PathVariable Long sessionId) {
-        return ResponseEntity.ok(conflictDetectionService.getSession(sessionId));
+    public ResponseEntity<ConflictSessionResponse> getSession(
+            @PathVariable Long sessionId) {
+
+        return ResponseEntity.ok(
+                conflictDetectionService.getSession(sessionId));
     }
 
     @GetMapping("/{sessionId}/files")
-    public ResponseEntity<List<ConflictFileResponse>> getSessionFiles(@PathVariable Long sessionId) {
-        return ResponseEntity.ok(conflictDetectionService.getSessionFiles(sessionId));
+    public ResponseEntity<List<ConflictFileResponse>> getSessionFiles(
+            @PathVariable Long sessionId) {
+
+        return ResponseEntity.ok(
+                conflictDetectionService.getSessionFiles(sessionId));
     }
 
     @GetMapping("/{sessionId}/files/{fileId}")
     public ResponseEntity<ConflictFileResponse> getSessionFile(
             @PathVariable Long sessionId,
-            @PathVariable Long fileId
-    ) {
-        return ResponseEntity.ok(conflictDetectionService.getSessionFile(sessionId, fileId));
+            @PathVariable Long fileId) {
+
+        return ResponseEntity.ok(
+                conflictDetectionService.getSessionFile(sessionId, fileId));
+    }
+
+    // Phase 4: Retrieve all versions of a conflicted file
+    @GetMapping("/{sessionId}/files/{fileId}/content")
+    public ResponseEntity<ConflictContentResponse> getConflictContent(
+            @PathVariable Long sessionId,
+            @PathVariable Long fileId) {
+
+        return ResponseEntity.ok(
+                conflictContentService.getConflictContent(sessionId, fileId));
     }
 
     @DeleteMapping("/{sessionId}")
-    public ResponseEntity<ApiMessageResponse> deleteSession(@PathVariable Long sessionId) {
-        return ResponseEntity.ok(conflictDetectionService.deleteSession(sessionId));
+    public ResponseEntity<ApiMessageResponse> deleteSession(
+            @PathVariable Long sessionId) {
+
+        return ResponseEntity.ok(
+                conflictDetectionService.deleteSession(sessionId));
     }
 }
