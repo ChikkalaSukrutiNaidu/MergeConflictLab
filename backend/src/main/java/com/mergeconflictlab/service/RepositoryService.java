@@ -4,10 +4,12 @@ import com.mergeconflictlab.dto.ApiMessageResponse;
 import com.mergeconflictlab.dto.GitInspectionResult;
 import com.mergeconflictlab.dto.RegisterRepositoryRequest;
 import com.mergeconflictlab.dto.RepositoryResponse;
+import com.mergeconflictlab.entity.ConflictSession;
 import com.mergeconflictlab.entity.GitRepository;
 import com.mergeconflictlab.exception.DuplicateRepositoryException;
 import com.mergeconflictlab.exception.InvalidRepositoryException;
 import com.mergeconflictlab.exception.ResourceNotFoundException;
+import com.mergeconflictlab.repository.ConflictSessionRepository;
 import com.mergeconflictlab.repository.GitRepositoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +27,20 @@ public class RepositoryService {
     private static final int MAX_NAME_LENGTH = 150;
 
     private final GitRepositoryRepository repositoryStore;
+    private final ConflictSessionRepository conflictSessionRepository;
     private final GitService gitService;
+    private final ConflictWorkspaceService workspaceService;
 
-    public RepositoryService(GitRepositoryRepository repositoryStore, GitService gitService) {
+    public RepositoryService(
+            GitRepositoryRepository repositoryStore,
+            ConflictSessionRepository conflictSessionRepository,
+            GitService gitService,
+            ConflictWorkspaceService workspaceService
+    ) {
         this.repositoryStore = repositoryStore;
+        this.conflictSessionRepository = conflictSessionRepository;
         this.gitService = gitService;
+        this.workspaceService = workspaceService;
     }
 
     @Transactional
@@ -125,10 +136,27 @@ public class RepositoryService {
     @Transactional
     public ApiMessageResponse deleteRepository(Long id) {
         GitRepository entity = findRepositoryOrThrow(id);
-        // Only remove the database registration; never modify or delete files on disk.
+
+        // Clean up associated conflict sessions and managed temporary workspaces without touching original files
+        List<ConflictSession> associatedSessions = conflictSessionRepository.findByRepositoryId(id);
+        List<String> workspaceLocations = associatedSessions.stream()
+                .map(ConflictSession::getWorkspaceLocation)
+                .toList();
+
+        if (!associatedSessions.isEmpty()) {
+            conflictSessionRepository.deleteAll(associatedSessions);
+            conflictSessionRepository.flush();
+        }
+
         repositoryStore.delete(entity);
+        repositoryStore.flush();
+
+        for (String location : workspaceLocations) {
+            workspaceService.deleteWorkspaceSafely(location);
+        }
+
         return new ApiMessageResponse(
-                "Repository registration removed. Local files on disk were not modified.",
+                "Repository registration and associated detection sessions removed. Local files on disk were not modified.",
                 id
         );
     }

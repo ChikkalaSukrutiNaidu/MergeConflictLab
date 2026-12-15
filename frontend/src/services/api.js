@@ -85,4 +85,52 @@ export async function deleteRepository(id) {
   }
 }
 
+export async function detectConflicts(payload) {
+  try {
+    const response = await apiClient.post("/conflicts/detect", payload, {
+      timeout: 45000,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to run conflict detection."));
+  }
+}
+
+export async function fetchConflictSessions(repositoryId = null) {
+  try {
+    const config = repositoryId ? { params: { repositoryId } } : undefined;
+    const response = await apiClient.get("/conflicts", config);
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to load conflict detection sessions."));
+  }
+}
+
+export async function fetchConflictSession(sessionId) {
+  try {
+    const response = await apiClient.get(`/conflicts/${sessionId}`);
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to load conflict session details."));
+  }
+}
+
+export async function fetchConflictSessionFiles(sessionId) {
+  try {
+    const response = await apiClient.get(`/conflicts/${sessionId}/files`);
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to load conflicted files."));
+  }
+}
+
+export async function deleteConflictSession(sessionId) {
+  try {
+    const response = await apiClient.delete(`/conflicts/${sessionId}`);
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to delete conflict session."));
+  }
+}
+
 export default apiClient;

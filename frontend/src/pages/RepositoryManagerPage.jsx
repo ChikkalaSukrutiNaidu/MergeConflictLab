@@ -15,7 +15,7 @@ function formatTimestamp(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export default function RepositoryManagerPage() {
+export default function RepositoryManagerPage({ onDetectConflicts }) {
   const [repositories, setRepositories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -280,6 +280,15 @@ export default function RepositoryManagerPage() {
                     </div>
                   ) : (
                     <div className="repo-card-actions">
+                      {onDetectConflicts && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => onDetectConflicts(repo.id)}
+                        >
+                          Detect Conflicts
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn-secondary"

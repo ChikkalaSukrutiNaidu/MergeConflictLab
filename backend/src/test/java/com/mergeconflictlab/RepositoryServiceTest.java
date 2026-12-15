@@ -3,11 +3,14 @@ package com.mergeconflictlab;
 import com.mergeconflictlab.dto.ApiMessageResponse;
 import com.mergeconflictlab.dto.RegisterRepositoryRequest;
 import com.mergeconflictlab.dto.RepositoryResponse;
+import com.mergeconflictlab.entity.ConflictSession;
 import com.mergeconflictlab.entity.GitRepository;
 import com.mergeconflictlab.exception.DuplicateRepositoryException;
 import com.mergeconflictlab.exception.InvalidRepositoryException;
 import com.mergeconflictlab.exception.ResourceNotFoundException;
+import com.mergeconflictlab.repository.ConflictSessionRepository;
 import com.mergeconflictlab.repository.GitRepositoryRepository;
+import com.mergeconflictlab.service.ConflictWorkspaceService;
 import com.mergeconflictlab.service.GitService;
 import com.mergeconflictlab.service.ProcessBuilderGitCommandRunner;
 import com.mergeconflictlab.service.RepositoryService;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,6 +41,10 @@ class RepositoryServiceTest {
     @Mock
     private GitRepositoryRepository repositoryStore;
 
+    @Mock
+    private ConflictSessionRepository conflictSessionRepository;
+
+    private ConflictWorkspaceService workspaceService;
     private RepositoryService repositoryService;
 
     @TempDir
@@ -45,7 +53,13 @@ class RepositoryServiceTest {
     @BeforeEach
     void setUp() {
         GitService gitService = new GitService(new ProcessBuilderGitCommandRunner());
-        repositoryService = new RepositoryService(repositoryStore, gitService);
+        workspaceService = new ConflictWorkspaceService(tempDir.resolve("managed-workspaces").toString());
+        repositoryService = new RepositoryService(
+                repositoryStore,
+                conflictSessionRepository,
+                gitService,
+                workspaceService
+        );
     }
 
     @Test
@@ -164,19 +178,30 @@ class RepositoryServiceTest {
     }
 
     @Test
-    void shouldRemoveRegistrationWithoutDeletingActualRepositoryFiles() throws Exception {
+    void shouldRemoveRegistrationAndAssociatedWorkspacesWithoutDeletingOriginalFiles() throws Exception {
         Path repoDir = tempDir.resolve("safe-delete-repo");
         Files.createDirectories(repoDir);
         initRepoWithCommit(repoDir);
         Path trackedFile = repoDir.resolve("README.md");
 
+        Path managedSessionWorkspace = workspaceService.allocateWorkspacePath();
+        Files.createDirectories(managedSessionWorkspace);
+        Files.writeString(managedSessionWorkspace.resolve("temp.txt"), "isolated");
+
+        ConflictSession session = new ConflictSession();
+        session.setId(42L);
+        session.setWorkspaceLocation(managedSessionWorkspace.toString());
+
         GitRepository entity = buildEntity(7L, "Safe Delete", repoDir.toRealPath().toString());
         given(repositoryStore.findById(7L)).willReturn(Optional.of(entity));
+        given(conflictSessionRepository.findByRepositoryId(7L)).willReturn(List.of(session));
 
         ApiMessageResponse response = repositoryService.deleteRepository(7L);
 
+        verify(conflictSessionRepository).deleteAll(List.of(session));
         verify(repositoryStore).delete(entity);
         assertEquals(7L, response.id());
+        assertFalse(Files.exists(managedSessionWorkspace), "Managed session workspace should be cleaned up");
         assertTrue(Files.exists(repoDir), "Repository directory on disk must NOT be deleted");
         assertTrue(Files.exists(trackedFile), "Repository files on disk must NOT be deleted");
     }

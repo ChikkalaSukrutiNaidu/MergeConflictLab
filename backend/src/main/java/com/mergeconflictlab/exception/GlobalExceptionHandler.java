@@ -35,6 +35,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(ex.getStatus(), "Git Command Error", ex.getMessage());
     }
 
+    @ExceptionHandler(ConflictDetectionException.class)
+    public ResponseEntity<Map<String, Object>> handleConflictDetection(ConflictDetectionException ex) {
+        return buildErrorResponse(ex.getStatus(), "Conflict Detection Error", ex.getMessage());
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "Malformed Request", "Request body must be valid JSON.");

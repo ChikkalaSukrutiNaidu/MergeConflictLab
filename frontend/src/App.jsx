@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import ConflictDetectionPage from "./pages/ConflictDetectionPage";
 import HomePage from "./pages/HomePage";
 import RepositoryManagerPage from "./pages/RepositoryManagerPage";
 import { fetchHealthStatus } from "./services/api";
 
 export default function App() {
   const [activePage, setActivePage] = useState("repositories");
+  const [selectedConflictRepoId, setSelectedConflictRepoId] = useState(null);
   const [healthStatus, setHealthStatus] = useState("CHECKING");
 
   useEffect(() => {
@@ -23,6 +25,11 @@ export default function App() {
     };
   }, [activePage]);
 
+  const handleOpenConflictDetection = (repositoryId = null) => {
+    setSelectedConflictRepoId(repositoryId);
+    setActivePage("conflicts");
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -30,7 +37,7 @@ export default function App() {
           <div className="brand-mark">MC</div>
           <div>
             <div className="brand-title">MergeConflict Lab</div>
-            <div className="brand-subtitle">Phase 2: Repository Manager</div>
+            <div className="brand-subtitle">Phase 3: Conflict Detection</div>
           </div>
         </div>
 
@@ -45,6 +52,13 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`nav-button ${activePage === "conflicts" ? "nav-item-active" : ""}`}
+            onClick={() => handleOpenConflictDetection(null)}
+          >
+            Conflict Detection
+          </button>
+          <button
+            type="button"
             className={`nav-button ${activePage === "overview" ? "nav-item-active" : ""}`}
             onClick={() => setActivePage("overview")}
           >
@@ -52,7 +66,6 @@ export default function App() {
           </button>
 
           <div className="nav-label">Upcoming Phases</div>
-          <div className="nav-item nav-item-muted">Conflict Workspace (Phase 3)</div>
           <div className="nav-item nav-item-muted">Resolution Editor (Phase 4)</div>
           <div className="nav-item nav-item-muted">AI Assistant (Phase 5)</div>
           <div className="nav-item nav-item-muted">Validation &amp; History (Phase 6)</div>
@@ -75,7 +88,16 @@ export default function App() {
       </aside>
 
       <main className="main-content">
-        {activePage === "repositories" ? <RepositoryManagerPage /> : <HomePage />}
+        {activePage === "repositories" && (
+          <RepositoryManagerPage onDetectConflicts={handleOpenConflictDetection} />
+        )}
+        {activePage === "conflicts" && (
+          <ConflictDetectionPage
+            initialRepositoryId={selectedConflictRepoId}
+            onNavigateToRepositories={() => setActivePage("repositories")}
+          />
+        )}
+        {activePage === "overview" && <HomePage />}
       </main>
     </div>
   );

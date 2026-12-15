@@ -15,12 +15,13 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Executes Git CLI commands safely via ProcessBuilder with argument lists and a strict timeout.
+ * Executes Git CLI commands safely via ProcessBuilder with argument lists and strict timeouts.
  */
 @Component
 public class ProcessBuilderGitCommandRunner implements GitCommandRunner {
 
-    private static final long DEFAULT_TIMEOUT_SECONDS = 10L;
+    private static final long DEFAULT_TIMEOUT_SECONDS = 15L;
+    private static final long CLONE_TIMEOUT_SECONDS = 45L;
 
     @Override
     public GitCommandOutput run(Path repositoryPath, List<String> arguments) {
@@ -29,7 +30,18 @@ public class ProcessBuilderGitCommandRunner implements GitCommandRunner {
         command.add("-C");
         command.add(repositoryPath.toString());
         command.addAll(arguments);
+        return execute(command, DEFAULT_TIMEOUT_SECONDS);
+    }
 
+    @Override
+    public GitCommandOutput runRaw(List<String> arguments) {
+        List<String> command = new ArrayList<>();
+        command.add("git");
+        command.addAll(arguments);
+        return execute(command, CLONE_TIMEOUT_SECONDS);
+    }
+
+    private GitCommandOutput execute(List<String> command, long timeoutSeconds) {
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.environment().put("GIT_TERMINAL_PROMPT", "0");
 
@@ -51,11 +63,11 @@ public class ProcessBuilderGitCommandRunner implements GitCommandRunner {
         );
 
         try {
-            boolean finished = process.waitFor(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
                 throw new GitCommandException(
-                        "Git command timed out after " + DEFAULT_TIMEOUT_SECONDS + " seconds.",
+                        "Git command timed out after " + timeoutSeconds + " seconds.",
                         HttpStatus.GATEWAY_TIMEOUT
                 );
             }
